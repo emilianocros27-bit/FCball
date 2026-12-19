@@ -1,6 +1,6 @@
 # La Grada
 
-Juego de navegador sobre la liga española. Eliges un club real, con su plantilla y su calendario reales, y vives una temporada inventada: los partidos se simulan según pasa el tiempo, los tuyos se acumulan hasta que pulses jugar y las noticias salen de lo que ocurre y de lo que escribís vosotros.
+Juego de navegador sobre la liga española. Eliges un club real (Real Madrid, Barcelona y Atlético están vetados), con su plantilla y su calendario reales, y vives una temporada inventada: los partidos se simulan según pasa el tiempo, los tuyos se acumulan hasta que pulses jugar y las noticias salen de lo que ocurre y de lo que escribís vosotros.
 
 ## Qué trae
 

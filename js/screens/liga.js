@@ -39,7 +39,7 @@ export async function joinFlow(raw, start = 0, step = 0) {
   if (![3, 6, 12, 24].includes(step / 36e5)) step = 0;
   if (!(start > 1.6e12 && start < Date.now() + 864e5)) start = 0;
   if (!start || !step) { toast(netStatus().open ? 'No hay ninguna liga con ese código.' : 'Sin conexión con las ligas. Inténtalo en un momento.', 'no'); return false; }
-  if (v && v.list.length >= 20) { toast('Esa liga está llena: ya tiene 20 clubes ocupados.', 'no'); return false; }
+  if (v && v.list.length >= 17) { toast('Esa liga está llena: ya tiene los 17 clubes ocupados.', 'no'); return false; }
   if (!(await claim(code, start, step, v))) return false;
   const l = joinLeague(code); if (v?.name) l.name = v.name;
   const ok = await send(code);
