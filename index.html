@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La Grada, tu temporada de liga</title>
+<meta name="description" content="Elige un club de la liga española y vive una temporada inventada: juega los partidos, ficha, escribe las noticias y compite con tus amigos.">
+<meta name="theme-color" content="#0b4557">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' wss: ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="assets/ui/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/ui/icono-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/fonts/anybody.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/screens.css">
+</head>
+<body>
+<div id="bg" aria-hidden="true"></div>
+<a class="skip" href="#view">Saltar al contenido</a>
+<header id="top"></header>
+<main id="view" tabindex="-1"><div class="boot"><p>Abriendo las puertas del estadio…</p></div></main>
+<nav id="dock" aria-label="Secciones"></nav>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript><p class="boot">La Grada necesita JavaScript para funcionar.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

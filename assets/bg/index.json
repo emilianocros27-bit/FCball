@@ -1,0 +1,122 @@
+[
+  {
+    "name": "porteria-cielo",
+    "file": "assets/bg/porteria-cielo.webp",
+    "sm": "assets/bg/porteria-cielo-sm.webp",
+    "mood": "día, portada, heroico",
+    "focus": "78% 50%",
+    "dark": false
+  },
+  {
+    "name": "red-rota",
+    "file": "assets/bg/red-rota.webp",
+    "sm": "assets/bg/red-rota-sm.webp",
+    "mood": "minimal, tensión, derrota",
+    "focus": "50% 45%",
+    "dark": true
+  },
+  {
+    "name": "porteria-roja",
+    "file": "assets/bg/porteria-roja.webp",
+    "sm": "assets/bg/porteria-roja-sm.webp",
+    "mood": "gráfico, callejero, limpio",
+    "focus": "45% 40%",
+    "dark": false
+  },
+  {
+    "name": "porteria-barrio",
+    "file": "assets/bg/porteria-barrio.webp",
+    "sm": "assets/bg/porteria-barrio-sm.webp",
+    "mood": "callejero, nocturno, íntimo",
+    "focus": "47% 55%",
+    "dark": true
+  },
+  {
+    "name": "gradas-blancas",
+    "file": "assets/bg/gradas-blancas.webp",
+    "sm": "assets/bg/gradas-blancas-sm.webp",
+    "mood": "día, luz dura, textura",
+    "focus": "50% 50%",
+    "dark": false
+  },
+  {
+    "name": "estadio-azul",
+    "file": "assets/bg/estadio-azul.webp",
+    "sm": "assets/bg/estadio-azul-sm.webp",
+    "mood": "día, estadio, épico",
+    "focus": "40% 70%",
+    "dark": false
+  },
+  {
+    "name": "estadio-noche",
+    "file": "assets/bg/estadio-noche.webp",
+    "sm": "assets/bg/estadio-noche-sm.webp",
+    "mood": "noche, partido, ambiente",
+    "focus": "60% 45%",
+    "dark": true
+  },
+  {
+    "name": "foco-cielo",
+    "file": "assets/bg/foco-cielo.webp",
+    "sm": "assets/bg/foco-cielo-sm.webp",
+    "mood": "día, minimal, espera",
+    "focus": "38% 50%",
+    "dark": false
+  },
+  {
+    "name": "tunel-grada",
+    "file": "assets/bg/tunel-grada.webp",
+    "sm": "assets/bg/tunel-grada-sm.webp",
+    "mood": "previa, tensión, entrada",
+    "focus": "50% 55%",
+    "dark": true
+  },
+  {
+    "name": "banquillo-azul",
+    "file": "assets/bg/banquillo-azul.webp",
+    "sm": "assets/bg/banquillo-azul-sm.webp",
+    "mood": "banquillo, suplentes, vestuario",
+    "focus": "55% 55%",
+    "dark": false
+  },
+  {
+    "name": "cesped-linea",
+    "file": "assets/bg/cesped-linea.webp",
+    "sm": "assets/bg/cesped-linea-sm.webp",
+    "mood": "neutro, textura, alineación",
+    "focus": "50% 80%",
+    "dark": true
+  },
+  {
+    "name": "balon-linea",
+    "file": "assets/bg/balon-linea.webp",
+    "sm": "assets/bg/balon-linea-sm.webp",
+    "mood": "día, calma, saque",
+    "focus": "52% 20%",
+    "dark": false
+  },
+  {
+    "name": "pista-azul-aerea",
+    "file": "assets/bg/pista-azul-aerea.webp",
+    "sm": "assets/bg/pista-azul-aerea-sm.webp",
+    "mood": "urbano, táctico, textura",
+    "focus": "50% 48%",
+    "dark": true
+  },
+  {
+    "name": "botas-viejas",
+    "file": "assets/bg/botas-viejas.webp",
+    "sm": "assets/bg/botas-viejas-sm.webp",
+    "mood": "nostalgia, mercado, retro",
+    "focus": "42% 55%",
+    "dark": true
+  },
+  {
+    "name": "bengalas-grada",
+    "file": "assets/bg/bengalas-grada.webp",
+    "sm": "assets/bg/bengalas-grada-sm.webp",
+    "mood": "noche, afición, clásico",
+    "focus": "65% 40%",
+    "dark": true
+  }
+]
