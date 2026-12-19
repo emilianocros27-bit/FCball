@@ -1,5 +1,5 @@
 // Piezas de interfaz comunes: cartas, escudos, ventanas, avisos y navegación con teclado o mando.
-import { $, $$, esc, int, money, dec, reducedMotion } from './util.js';
+import { real, $, $$, esc, int, money, dec, reducedMotion } from './util.js';
 import { state } from './store.js';
 import { sfx } from './audio.js';
 import { tier } from './packs.js';
@@ -29,6 +29,8 @@ const I = {
   up: '<path d="m6 14 6-6 6 6"/>', down: '<path d="m6 10 6 6 6-6"/>',
   ball: '<circle cx="12" cy="12" r="8.5"/><path d="m12 8 3.6 2.6-1.4 4.2H9.800l-1.400-4.200zM12 3.500V8M20 10l-4.400.6M17 19l-2.800-4.200M7 19l2.800-4.200M4 10l4.400.6"/>',
   news: '<path d="M4 5h13v15H6a2 2 0 0 1-2-2V5ZM17 9h3v9a2 2 0 0 1-2 2M7.5 9h6M7.5 13h6M7.5 16.500h4"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4" stroke-linecap="round"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7"/>',
   play: '<path d="M7 4.500v15l12-7.500z"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   gift: '<path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7.500 5.500 8.500 4s3 0 3.500 3c.5-3 2.500-4.500 3.500-3S15 7 12 7Z"/>',
@@ -68,7 +70,7 @@ export function toast(text, kind = 'ok') {
   const box = $('#toasts');
   while (box.children.length > 2) box.firstChild.remove();
   const el = document.createElement('div');
-  el.className = `toast ${kind}`; el.textContent = text; box.append(el);
+  el.className = `toast ${kind}`; el.textContent = real(text); box.append(el);
   sfx(kind === 'no' ? 'no' : kind === 'coin' ? 'coin' : 'ok');
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3200);
 }
@@ -77,14 +79,17 @@ export function modal(html, { cls = '', label = '', acts = {}, onClose = null, l
   const d = document.createElement('dialog');
   d.className = `modal ${cls}`; if (label) d.setAttribute('aria-label', label);
   const x = lock ? '' : `<button class="x" data-act="close" aria-label="Cerrar">${icon('x')}</button>`;
-  const set = (h) => keepFocus(d, () => { d.innerHTML = `<div class="m-body">${h}</div>${x}`; });
+  const set = (h) => keepFocus(d, () => { d.innerHTML = `<div class="m-body">${real(h)}</div>${x}`; });
   set(html);
   document.body.append(d);
-  const m = { el: d, set, close: () => { if (d.open) d.close(); } };
-  d.addEventListener('close', () => { d.remove(); onClose?.(); });
+  let ok = !lock, down = null;
+  const m = { el: d, set, close: () => { ok = true; if (d.open) d.close(); } };
+  // Chrome cierra un diálogo tras varios Escape aunque se cancele: si está bloqueado, se vuelve a abrir.
+  d.addEventListener('close', () => { if (!ok && d.isConnected) return d.showModal(); d.remove(); onClose?.(); });
   d.addEventListener('cancel', (e) => { if (lock) e.preventDefault(); });
+  d.addEventListener('pointerdown', (e) => { down = e.target; });
   d.addEventListener('click', (e) => {
-    if (e.target === d && !lock) { sfx('back'); m.close(); return; }
+    if (e.target === d && !lock && down === d) { sfx('back'); m.close(); return; }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     if (b.dataset.act === 'close') { sfx('back'); m.close(); return; }
     acts[b.dataset.act]?.(b.dataset, b, m, e);
@@ -111,7 +116,7 @@ export function keepFocus(root, paint) {
 }
 /** Conecta una pantalla: pinta y reparte los clics con data-act y los campos con data-in. */
 export function mount(el, render, acts) {
-  const draw = () => keepFocus(el, () => { el.innerHTML = render(); });
+  const draw = () => keepFocus(el, () => { el.innerHTML = real(render()); });
   const click = (e) => { const b = e.target.closest('[data-act]'); if (b && el.contains(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true') acts[b.dataset.act]?.(b.dataset, b, e); };
   const input = (e) => { const b = e.target.closest('[data-in]'); if (b) acts[b.dataset.in]?.(b.dataset, b, e); };
   const submit = (e) => { e.preventDefault(); acts[e.target.dataset.submit || 'submit']?.(new FormData(e.target), e.target, e); };
@@ -147,7 +152,7 @@ export function initKeys(tabStep, back) {
     const t = e.target;
     const A = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (A) {
-      if (typing(t) && (A[0] || t.tagName === 'SELECT' || t.type === 'range')) return;
+      if (typing(t) && (A[0] || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.type === 'range')) return;
       if (document.body.dataset.game) return;
       e.preventDefault(); moveFocus(...A); return;
     }

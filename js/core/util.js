@@ -1,4 +1,6 @@
 // Utilidades compartidas, sin dependencias.
+/** «la Real Sociedad», no «el». */
+export const real = (s) => s.replace(/\b([Dd])el Real Sociedad/g, '$1e la Real Sociedad').replace(/\b([Aa])l Real Sociedad/g, '$1 la Real Sociedad').replace(/\bel Real Sociedad/g, 'la Real Sociedad').replace(/\bEl Real Sociedad/g, 'La Real Sociedad');
 export const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];

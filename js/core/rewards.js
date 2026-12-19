@@ -12,7 +12,7 @@ export function dailyStatus() {
 export function claimDaily() {
   const d = dailyStatus();
   if (!d.ready) return 0;
-  state.daily = { last: today(), streak: d.streak };
+  state.daily = { ...state.daily, last: today(), streak: d.streak };
   state.coins += d.coins; save('coins');
   return d.coins;
 }

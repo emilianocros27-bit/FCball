@@ -1,11 +1,11 @@
 import { esc, untilText, hour, day, low } from '../core/util.js';
-import { state, save, earn } from '../core/store.js';
+import { state, earn } from '../core/store.js';
 import { D, P, POS, POS_PLURAL } from '../core/data.js';
 import { C, openRound, kickoff, matchNow, pending, setup, finishMatch, advance, table, scorers, humanOf, myMatch, squad, isShared, result, finished, nextSeason, objective } from '../core/career.js';
-import { mount, card, teamCrest, photo, formChips, modal, toast, icon, confetti, confirmBox } from '../core/ui.js';
+import { mount, card, teamCrest, photo, formChips, modal, toast, icon, confetti } from '../core/ui.js';
 import { sheet, now as nowP } from '../core/players.js';
 import { playMatch } from './partido.js';
-import { winner } from '../core/sim.js';
+import { winner, quick } from '../core/sim.js';
 import { sfx } from '../core/audio.js';
 
 let playing = false;
@@ -15,7 +15,10 @@ export async function playNext() {
   if (!n || playing) return false;
   playing = true;
   try {
-    const s = setup(n, c), r = await playMatch(s);
+    const lv = c.live?.n === n && c.live.log.length ? c.live : (c.live = { n, log: [] });
+    if (lv.log.length) { c.f = lv.f; c.xi = [...lv.xi]; c.ment = lv.ment; }
+    const s = setup(n, c); if (!lv.log.length) Object.assign(lv, { f: c.f, xi: [...c.xi], ment: c.ment });
+    const r = await playMatch({ ...s, live: lv });
     if (!r) return false;
     if (result(n, c)) { toast(`${s.rival?.name || 'Tu rival'} ya había jugado este partido. Vale su resultado.`); return true; }
     const note = finishMatch(n, r, s.mySide, c), w = winner(r), prize = w === s.mySide ? 300 : w < 0 ? 150 : 80;
@@ -23,6 +26,12 @@ export async function playNext() {
     toast(`${w === s.mySide ? 'Tres puntos' : w < 0 ? 'Un punto' : 'Sin puntos'} y ${prize} monedas.${note.some((x) => x.k === 'inj') ? ` ${P(note.find((x) => x.k === 'inj').p).n} se ha lesionado.` : ''}`, 'coin');
     return true;
   } finally { playing = false; }
+}
+/** Resuelve sin verlos todos los pendientes menos el último. */
+function simAll(c) {
+  let k = 0;
+  while (pending(c).length > 1) { const n = pending(c)[0]; delete c.live; const s = setup(n, c), r = quick(s.home, s.away, s.seed), w = winner(r); finishMatch(n, r, s.mySide, c); earn(w === s.mySide ? 150 : w < 0 ? 80 : 40, 'career'); k++; }
+  return k;
 }
 export default function (el, [arg]) {
   const c = C(), first = Math.max(1, openRound(c));
@@ -39,7 +48,7 @@ export default function (el, [arg]) {
       const r = D.R[n], o = openRound(c, now), pend = pending(c), nx = o < 38 ? kickoff(o + 1, c) : 0, ms = [...r.matches].sort((a, b) => (b.h === c.club || b.a === c.club) - (a.h === c.club || a.a === c.club)), liveN = r.matches.filter((m) => matchNow(n, m, c, now).state === 'in').length;
       const pm = pend.length ? myMatch(pend[0], c) : null;
       return `<div class="team-g jor-g"><section class="panel"><div class="row between"><h2>${liveN ? `${liveN} en directo` : 'Partidos'}</h2><div class="row"><button class="ib" data-act="go" data-id="-1" aria-label="Jornada anterior"${n <= 1 ? ' disabled' : ''}>‹</button><label><span class="sr">Ir a la jornada</span><select id="jn" data-in="jn">${D.rounds.map((x) => `<option value="${x.n}"${x.n === n ? ' selected' : ''}>Jornada ${x.n}</option>`).join('')}</select></label><button class="ib" data-act="go" data-id="1" aria-label="Jornada siguiente"${n >= 38 ? ' disabled' : ''}>›</button></div></div><ul class="matches">${ms.map((m) => row(m, now)).join('')}</ul></section>
-      <aside class="side"><section class="panel turn">${pm ? `<h2>${pend.length > 1 ? `Tienes ${pend.length} partidos sin jugar` : 'Tienes partido'}</h2><div class="duel">${teamCrest(D.T[pm.h])}<span>Jornada ${pend[0]}</span>${teamCrest(D.T[pm.a])}</div><button class="btn big" data-act="play">${icon('play')}Jugar ${pend.length > 1 ? 'el primero' : 'ahora'}</button>${pend.length > 1 ? '<button class="btn sec" data-act="all">Jugar todos seguidos</button>' : ''}<p class="note">No caducan: se acumulan hasta que los juegues.</p>` : finished(c) ? `<h2>Temporada terminada</h2><button class="btn big gold" data-act="end">Ver el resumen</button>` : `<h2>Estás al día</h2><p>${nx ? `La jornada ${o + 1} empieza en ${untilText(nx - now)}.` : 'Solo faltan los partidos de los demás.'}</p>${nx && !isShared(c) ? '<button class="btn" data-act="adv">Adelantarla y jugar ya</button>' : ''}`}</section>
+      <aside class="side"><section class="panel turn">${pm ? `<h2>${pend.length > 1 ? `Tienes ${pend.length} partidos sin jugar` : 'Tienes partido'}</h2><div class="duel">${teamCrest(D.T[pm.h])}<span>Jornada ${pend[0]}</span>${teamCrest(D.T[pm.a])}</div><button class="btn big" data-act="play">${icon('play')}Jugar ${pend.length > 1 ? 'el primero' : 'ahora'}</button>${pend.length > 1 ? '<button class="btn sec" data-act="all">Jugar todos seguidos</button><button class="btn ghost" data-act="sim">Simular y jugar solo el último</button>' : ''}<p class="note">No caducan: se acumulan hasta que los juegues.</p>` : finished(c) ? `<h2>Temporada terminada</h2><button class="btn big gold" data-act="end">Ver el resumen</button>` : `<h2>Estás al día</h2><p>${nx ? `La jornada ${o + 1} empieza en ${untilText(nx - now)}.` : 'Solo faltan los partidos de los demás.'}</p>${nx && !isShared(c) ? '<button class="btn" data-act="adv">Adelantarla y jugar ya</button>' : ''}`}</section>
       <section class="panel clock"><h2>El reloj</h2><p class="muted">Arranca una jornada cada ${c.step / 36e5} horas, estés o no. Los otros partidos duran ${9} minutos y puedes verlos en directo.</p></section></aside></div>`;
     },
     tabla: (now) => { const tb = table(c, now); return `<section class="panel"><div style="overflow-x:auto"><table class="big-t"><thead><tr><th></th><th>Equipo</th><th class="n">PJ</th><th class="n">G</th><th class="n">E</th><th class="n">P</th><th class="n hide-s">GF</th><th class="n hide-s">GC</th><th class="n">DG</th><th class="hide-s">Últimos 5</th><th class="n">Pts</th></tr></thead><tbody>${tb.map((x, i) => `<tr class="${i < 4 ? 'z-ch' : i < 6 ? 'z-eu' : i > 16 ? 'z-de' : ''} ${x.t.id === c.club ? 'me-row' : ''}"><td class="num">${i + 1}</td><td><button class="lnk" data-act="team" data-id="${x.t.id}">${teamCrest(x.t)}<span>${esc(x.t.short)}${humanOf(x.t.id, c) ? ` <small class="own">${esc(humanOf(x.t.id, c).name)}</small>` : ''}</span></button></td><td class="n">${x.pj}</td><td class="n">${x.g}</td><td class="n">${x.e}</td><td class="n">${x.p}</td><td class="n hide-s">${x.gf}</td><td class="n hide-s">${x.gc}</td><td class="n">${x.gf - x.gc}</td><td class="hide-s">${formChips(x.form)}</td><td class="n"><b>${x.pts}</b></td></tr>`).join('')}</tbody></table></div><p class="note">Azul, puestos de Champions. Celeste, puestos europeos. Rojo, descenso. Toca un equipo para ver su plantilla.</p></section>`; },
@@ -50,6 +59,7 @@ export default function (el, [arg]) {
     tab: (d) => { tab = d.id; sfx('move'); M.draw(); }, go: (d) => { n = Math.min(38, Math.max(1, n + +d.id)); open = null; sfx('move'); M.draw(); }, jn: (_, b) => { n = +b.value; open = null; M.draw(); },
     match: (d) => { open = open === d.id ? null : d.id; sfx('move'); M.draw(); }, open: (d) => sheet(d.id), team: (d) => squadModal(d.id),
     play: async () => { n = pending(c)[0]; await playNext(); M.draw(); }, all: async () => { while (pending(c).length) { n = pending(c)[0]; if (!(await playNext())) break; } M.draw(); },
+    sim: () => { const k = simAll(c); n = pending(c)[0] || n; toast(`${k} ${k === 1 ? 'partido simulado' : 'partidos simulados'}, a mitad de monedas. Te queda el último.`); M.draw(); },
     adv: async () => { if (!advance(c)) return; n = openRound(c); sfx('whistle'); M.draw(); await playNext(); M.draw(); }, end: () => summary(() => { location.hash = 'inicio'; }),
   });
   const iv = setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]') && document.activeElement?.tagName !== 'SELECT') M.draw(); }, 5000);

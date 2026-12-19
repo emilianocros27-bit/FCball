@@ -55,7 +55,7 @@ export default function (el, [arg]) {
     play: async () => {
       const R = rng(`${state.seed}:${C.rec.join('-')}:${C.div}`), order = [...D.teams].sort((a, b) => rating(realXI(a.id)) - rating(realXI(b.id))), t = order[Math.min(19, Math.max(0, Math.round((10 - C.div) * 1.9 + R() * 4 - 1)))], cut = Math.max(0, Math.round((C.div - 3) * 0.9));
       const r = await playMatch({ home: { name: state.profile.name, team: D.T[career().club], xi: C.xi.map(P) }, away: { name: t.short, team: t, xi: realXI(t.id, cut) }, seed: `${state.seed}:${C.rec.join('-')}:${Date.now()}`, interactive: 0, title: `División ${C.div}` });
-      if (!r) return; const w = winner(r), prize = w === 0 ? WIN(C.div) : w < 0 ? WIN(C.div) / 2 : 50; C.rec[w === 0 ? 0 : w < 0 ? 1 : 2]++; C.played++; C.pts += w === 0 ? 3 : w < 0 ? 1 : 0;
+      if (!r) return; const day = new Date().toDateString(), t5 = (state.daily.cl = state.daily.cl?.d === day ? state.daily.cl : { d: day, n: 0 }), k = t5.n++ < 5 ? 1 : 0.25; const w = winner(r), prize = k * (w === 0 ? WIN(C.div) : w < 0 ? WIN(C.div) / 2 : 50); C.rec[w === 0 ? 0 : w < 0 ? 1 : 2]++; C.played++; C.pts += w === 0 ? 3 : w < 0 ? 1 : 0;
       let msg = `${int(prize)} monedas.`; if (C.pts >= NEED(C.div) && C.div > 1) { C.div--; C.pts = 0; C.played = 0; msg = `Asciendes a la División ${C.div}. ${msg}`; confetti(); } else if (C.played >= 5) { msg = `Fin de la tanda de 5 partidos: sigues en la División ${C.div}. ${msg}`; C.pts = 0; C.played = 0; }
       earn(prize, 'club'); toast(msg, 'coin'); M.draw();
     },

@@ -3,7 +3,7 @@
 // Sin el código nadie puede leer nombres ni alineaciones.
 import { state, save } from './store.js';
 import { D } from './data.js';
-import { roster } from './career.js';
+import { adopt, roster } from './career.js';
 import { FORMATIONS } from './lineup.js';
 
 const params = new URLSearchParams(location.search);
@@ -128,8 +128,18 @@ async function receive(sub, e) {
   l.seen.set(e.pubkey, e.created_at);
   const m = cleanMember(body, e.pubkey);
   if (!m) return;
+  if (e.pubkey === pub && !m.gone) mergeMine(code, m);
   m.at = e.created_at * 1000; if (m.gone) l.members.delete(e.pubkey); else l.members.set(e.pubkey, m);
   cache(code, l); tell(l);
+}
+/** Misma partida en dos dispositivos: suma lo que publicó el otro en vez de pisarlo. */
+function mergeMine(code, m) {
+  const c = state.careers[code]; if (!c || c.club !== m.club || c.cat !== m.cat) return;
+  let k = 0;
+  for (const [n, r] of Object.entries(m.results)) if (!c.results[n] || c.results[n].from) { const x = D.R[n].matches.find((y) => y.h === c.club || y.a === c.club); c.results[n] = { s: r.s, g: r.g, home: x.h === c.club, note: [], mvp: null, pen: 0, at: Date.now() }; k++; }
+  for (const x of m.moves) if (!c.moves.some((y) => y.p === x.p && y.at === x.at)) { c.moves.push(x); k++; }
+  for (const x of m.stories) if (!c.stories.some((y) => y.id === x.id)) { c.stories.push(x); k++; }
+  if (k) save('career');
 }
 // Copia local para ver la liga sin conexión.
 function cache(code, l) {
@@ -142,7 +152,8 @@ function view(l) {
   const list = [...l.members.values()];
   const founder = list.filter((m) => m.owner && m.lname).sort((a, b) => a.born - b.born)[0];
   list.sort((a, b) => a.cat - b.cat);
-  return { list, name: founder?.lname || '', start: founder?.start || 0, step: founder?.step || 0, ready: l.eose, online: netStatus().open > 0 };
+  const ref = founder || list.find((m) => m.start && m.step); // si quien la creó se fue, vale la copia de cualquier participante
+  return { list, name: founder?.lname || list.find((m) => m.lname)?.lname || '', start: ref?.start || 0, step: ref?.step || 0, ready: l.eose, online: netStatus().open > 0 };
 }
 
 /** Observa una liga. Devuelve una función para dejar de mirar. */
@@ -187,8 +198,8 @@ export async function publish(code, extra = {}) {
   const { tag } = await leagueKeys(code), c = state.careers[code];
   const body = {
     v: 1, name: state.profile?.name, club: c?.club || null, cat: c?.cat || Date.now(), start: c?.start || 0, step: c?.step || 0, f: c?.f, xi: c?.xi,
-    results: c ? Object.fromEntries(Object.entries(c.results).map(([n, r]) => [n, { s: r.s, g: r.g }])) : {}, moves: c?.moves || [], stories: (c?.stories || []).slice(-12),
-    album: state.albumPct || 0, div: state.club.div, owner: !!lg.owner, lname: lg.owner ? lg.name : '', born: lg.born || Date.now(), ...extra,
+    results: c ? Object.fromEntries(Object.entries(c.results).filter(([, r]) => !r.from).map(([n, r]) => [n, { s: r.s, g: r.g }])) : {}, moves: c?.moves || [], stories: (c?.stories || []).slice(-12),
+    album: state.albumPct || 0, div: state.club.div, owner: !!lg.owner, lname: lg.name || '', born: lg.born || Date.now(), ...extra,
   };
   const ev = await sign({ created_at: stamp(code), tags: [['d', tag]], content: await seal(code, body) });
   const l = leagues.get(code);
@@ -201,7 +212,7 @@ export async function publish(code, extra = {}) {
 }
 export async function publishAll() {
   if (!state.profile) return;
-  for (const l of state.leagues) { const ok = await publish(l.code); l.dirty = !ok; }
+  for (const l of [...state.leagues]) { if (!state.leagues.includes(l) || !state.careers[l.code]) continue; const ok = await publish(l.code); l.dirty = !ok; }
   save('leagues');
 }
 let pt = 0;
@@ -231,6 +242,7 @@ export async function leaveLeague(code) {
   save('leagues');
   const l = leagues.get(code);
   await p.catch(() => {});
+  if (state.leagues.some((x) => x.code === code)) return;
   if (l) { wanted.delete(l.sub); for (const c of conns.values()) if (c.open) c.ws.send(JSON.stringify(['CLOSE', l.sub])); leagues.delete(code); }
   try { localStorage.removeItem(`lagrada:liga:${code}`); } catch { /* nada */ }
 }
@@ -244,7 +256,7 @@ export async function follow(code, changed) {
   let sig = '';
   const un = await watch(code, (v) => {
     if (activeCode !== code) return;
-    roster.list = v.list; roster.me = pub; roster.ready = v.ready; roster.name = v.name;
+    roster.list = v.list; roster.me = pub; roster.ready = v.ready; roster.name = v.name; adopt();
     const s = JSON.stringify([v.ready, v.list.map((m) => [m.pk, m.at])]);
     if (s !== sig) { sig = s; changed(v); }
   });

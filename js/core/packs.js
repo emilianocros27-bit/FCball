@@ -4,16 +4,16 @@ import { D, P } from './data.js';
 import { rng, randomSeed, desc } from './util.js';
 
 export const TIERS = [
-  { id: 'crack', name: 'Crack', min: 85, sell: 900 },
-  { id: 'oro', name: 'Oro', min: 78, sell: 220 },
-  { id: 'plata', name: 'Plata', min: 71, sell: 70 },
-  { id: 'bronce', name: 'Bronce', min: 0, sell: 25 },
+  { id: 'crack', name: 'Crack', min: 85, sell: 500 },
+  { id: 'oro', name: 'Oro', min: 78, sell: 120 },
+  { id: 'plata', name: 'Plata', min: 71, sell: 35 },
+  { id: 'bronce', name: 'Bronce', min: 0, sell: 12 },
 ];
 export const tier = (p) => TIERS.find((t) => p.ovr >= t.min);
 export const PACKS = [
   { id: 'barrio', name: 'Sobre de barrio', price: 400, n: 4, odds: { crack: 1, oro: 16, plata: 43, bronce: 40 }, sure: null, text: '4 cromos para ir llenando el álbum.' },
-  { id: 'tribuna', name: 'Sobre de tribuna', price: 1100, n: 5, odds: { crack: 4, oro: 36, plata: 45, bronce: 15 }, sure: 'oro', text: '5 cromos, al menos uno de oro.' },
-  { id: 'palco', name: 'Sobre de palco', price: 3200, n: 6, odds: { crack: 12, oro: 63, plata: 25, bronce: 0 }, sure: 'crack', text: '6 cromos, un crack asegurado.' },
+  { id: 'tribuna', name: 'Sobre de tribuna', price: 900, n: 5, odds: { crack: 4, oro: 36, plata: 45, bronce: 15 }, sure: 'oro', text: '5 cromos, al menos uno de oro.' },
+  { id: 'palco', name: 'Sobre de palco', price: 2400, n: 6, odds: { crack: 12, oro: 63, plata: 25, bronce: 0 }, sure: 'crack', text: '6 cromos, un crack asegurado.' },
 ];
 export const pool = () => D.players.filter((p) => p.status !== 'baja');
 

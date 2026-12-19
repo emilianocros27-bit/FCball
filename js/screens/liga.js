@@ -2,7 +2,7 @@
 import { esc, untilText } from '../core/util.js';
 import { state, save } from '../core/store.js';
 import { D } from '../core/data.js';
-import { C, startCareer, seedOf, isShared, roster, table, humanOf, matchNow, openRound, kickoff } from '../core/career.js';
+import { C, startCareer, seedOf, isShared, roster, table, humanOf, matchNow, openRound } from '../core/career.js';
 import { mount, teamCrest, toast, confirmBox, modal, icon, formChips } from '../core/ui.js';
 import { createLeague, joinLeague, leaveLeague, watch, publish, follow, normCode, validCode, showCode, inviteLink, netStatus, onStatus } from '../core/net.js';
 import { chooseClub, firstTime } from './elegir.js';
@@ -36,6 +36,8 @@ export async function joinFlow(raw, start = 0, step = 0) {
   const w = modal('<div class="empty"><p>Buscando la liga…</p></div>', { cls: 'small', label: 'Buscando la liga', lock: true });
   const v = await peek(code); w.close();
   start = v?.start || start; step = v?.step || step;
+  if (![3, 6, 12, 24].includes(step / 36e5)) step = 0;
+  if (!(start > 1.6e12 && start < Date.now() + 864e5)) start = 0;
   if (!start || !step) { toast(netStatus().open ? 'No hay ninguna liga con ese código.' : 'Sin conexión con las ligas. Inténtalo en un momento.', 'no'); return false; }
   if (v && v.list.length >= 20) { toast('Esa liga está llena: ya tiene 20 clubes ocupados.', 'no'); return false; }
   if (!(await claim(code, start, step, v))) return false;
@@ -82,7 +84,7 @@ export default function (el, [arg, s, h]) {
     more: () => { const w = modal(form(), { label: 'Otra liga', acts: { submit: (fd, f) => { w.close(); acts[f.dataset.submit](fd); } } }); },
   };
   const M = mount(el, render, acts);
-  const re = () => { if (!dead && !document.querySelector('dialog[open]')) M.draw(); }, st = onStatus(re), iv = setInterval(re, 20000);
+  const re = () => { if (dead || document.querySelector('dialog[open]') || [...el.querySelectorAll('input')].some((i) => i.value || i === document.activeElement)) return; M.draw(); }, st = onStatus(re), iv = setInterval(re, 20000);
   addEventListener('liga', re);
   if (arg && validCode(normCode(arg)) && normCode(arg) !== C().code) { history.replaceState(null, '', '#liga'); joinFlow(arg, +s * 1000 || 0, (+h || 0) * 36e5).then(() => { if (!dead) M.draw(); }); }
   return () => { dead = true; st(); clearInterval(iv); removeEventListener('liga', re); M.off(); };

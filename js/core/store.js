@@ -35,11 +35,12 @@ function load() {
 export const state = load();
 const subs = new Set();
 let timer = 0;
-let storageOk = true;
+let storageOk = true, stale = false;
 
 export function writeNow() {
   clearTimeout(timer); timer = 0;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch { storageOk = false; }
+  if (stale) return true;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); storageOk = true; } catch { if (storageOk) dispatchEvent(new Event('nosave')); storageOk = false; }
   return storageOk;
 }
 export function save(topic = '') {
@@ -47,9 +48,9 @@ export function save(topic = '') {
   subs.forEach((f) => f(topic));
 }
 export const onSave = (f) => { subs.add(f); return () => subs.delete(f); };
-addEventListener('pagehide', writeNow);
-// Si el juego está abierto en dos pestañas, la otra se recarga para no pisar la partida.
-addEventListener('storage', (e) => { if (e.key === KEY && e.newValue) { clearTimeout(timer); timer = 0; location.reload(); } });
+addEventListener('pagehide', () => { if (timer) writeNow(); });
+/** Guarda por última vez y deja de escribir: la partida sigue en otra pestaña. */
+export function freeze() { writeNow(); stale = true; }
 
 export const exportSave = () => JSON.stringify(state);
 export function importSave(text) {

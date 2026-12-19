@@ -1,8 +1,9 @@
-import { esc, low } from '../core/util.js';
+import { esc, low, wait } from '../core/util.js';
 import { state, save, exportSave, importSave, resetSave } from '../core/store.js';
 import { D } from '../core/data.js';
 import { C, startCareer, isShared, objective } from '../core/career.js';
 import { mount, teamCrest, toast, confirmBox } from '../core/ui.js';
+import { leaveLeague } from '../core/net.js';
 import { chooseClub } from './elegir.js';
 import { sfx } from '../core/audio.js';
 
@@ -22,7 +23,7 @@ export default function (el) {
     set: (d) => { state.settings[d.id] = !state.settings[d.id]; document.documentElement.dataset.motion = state.settings.motion ? 'on' : 'off'; save('settings'); sfx('ok'); M.draw(); },
     exp: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportSave()], { type: 'application/json' })); a.download = 'la-grada-partida.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Copia descargada. No la compartas: da acceso a tu partida.'); },
     imp: async (_, b) => { const f = b.files?.[0]; if (!f) return; try { const t = await f.text(); if (!(await confirmBox('Cargar copia', 'Sustituye la partida de este navegador por la del archivo.', 'Cargar'))) return; importSave(t); location.reload(); } catch (e) { toast(e instanceof SyntaxError ? 'Ese archivo no es una partida de La Grada.' : e.message, 'no'); } },
-    wipe: async () => { if (await confirmBox('Borrar la partida', 'Pierdes temporadas, monedas y cromos. No se puede deshacer.', 'Borrar todo', true)) { resetSave(); location.hash = 'inicio'; location.reload(); } },
+    wipe: async () => { if (await confirmBox('Borrar la partida', 'Pierdes temporadas, monedas y cromos. No se puede deshacer.', 'Borrar todo', true)) { await Promise.race([Promise.all(state.leagues.map((l) => leaveLeague(l.code))), wait(4000)]).catch(() => {}); resetSave(); location.hash = 'inicio'; location.reload(); } },
   });
   return M.off;
 }

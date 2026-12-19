@@ -50,6 +50,7 @@ export function createMatch({ home, away, seed, interactive = null, advantage = 
     if (k === 'def') v += (t.def - 1) * 22;
     return v;
   };
+  const relines = (i) => { sides[i].L = lines(sides[i].xi); if (!on(i).some((p) => p.pos === 'POR')) sides[i].L.gk = 40; };
   const sig = (x) => 1 / (1 + Math.exp(-x));
 
   function finish(ev, ok) {
@@ -79,7 +80,8 @@ export function createMatch({ home, away, seed, interactive = null, advantage = 
     m.side = side; m.poss[side]++;
     const dif = eff(side, 'atk') - eff(1 - side, 'def');
     const late = m.min > 75 && m.score[side] < m.score[1 - side] ? 0.05 : 0;
-    const chance = clamp(0.215 + dif * 0.0042 + late, 0.07, 0.48);
+    const open = { def: 0.82, eq: 1, atk: 1.2 };
+    const chance = clamp((0.215 + dif * 0.0042 + late) * open[sides[0].ment] * open[sides[1].ment], 0.05, 0.5);
     m.zone = side === 0 ? R.range(45, 80) : R.range(20, 55);
     if (R() < chance) {
       const list = on(side);
@@ -99,7 +101,7 @@ export function createMatch({ home, away, seed, interactive = null, advantage = 
       const s = sides[1 - side];
       s.cards[p.id] = (s.cards[p.id] || 0) + (R() < 0.04 ? 2 : 1);
       rate(p, -0.4);
-      if (s.cards[p.id] >= 2) { s.off.add(p.id); rate(p, -1.2); push({ type: 'red', side: 1 - side, p, text: `Roja para ${p.n}. ${s.name} se queda con ${on(1 - side).length}` }); } else push({ type: 'yellow', side: 1 - side, p, text: `Amarilla para ${p.n}` });
+      if (s.cards[p.id] >= 2) { s.off.add(p.id); relines(1 - side); rate(p, -1.2); push({ type: 'red', side: 1 - side, p, text: `Roja para ${p.n}. ${s.name} se queda con ${on(1 - side).length}` }); } else push({ type: 'yellow', side: 1 - side, p, text: `Amarilla para ${p.n}` });
     } else if (R() < 0.12) {
       const p = R.pick(on(side).filter((x) => x.pos !== 'POR'));
       push({ type: 'calm', side, p, text: fill(R.pick(CALM), { t: sides[side].name, p: p.n }) });
@@ -128,7 +130,7 @@ export function createMatch({ home, away, seed, interactive = null, advantage = 
   m.sub = (i, outId, p) => {
     const s = sides[i], k = s.xi.findIndex((x) => x?.id === outId);
     if (k < 0 || s.off.has(outId) || (s.subs || 0) >= 5 || s.xi.some((x) => x?.id === p.id) || (s.gone || []).some((x) => x.id === p.id)) return false;
-    (s.gone ||= []).push(s.xi[k]); s.xi = s.xi.map((x, j) => (j === k ? p : x)); s.subs = (s.subs || 0) + 1; s.L = lines(s.xi); rate(p, 0);
+    (s.gone ||= []).push(s.xi[k]); s.xi = s.xi.map((x, j) => (j === k ? p : x)); s.subs = (s.subs || 0) + 1; (s.outAt ||= {})[outId] = m.min; (s.inAt ||= {})[p.id] = m.min; relines(i); rate(p, 0);
     push({ type: 'sub', side: i, p, text: `Cambio: entra ${p.n} por ${s.gone.at(-1).n}` });
     return true;
   };
