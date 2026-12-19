@@ -171,7 +171,7 @@ export function setup(n, c = C()) {
   const m = myMatch(n, c), home = m.h === c.club, rid = home ? m.a : m.h, o = humanOf(rid, c), T = D.T;
   const mine = { name: T[c.club].short, team: T[c.club], xi: c.xi.filter(Boolean).map((id) => fit(id, c)), ment: c.ment, bench: bench(c).filter((p) => !out(p.id, c)).map((p) => fit(p.id, c)), user: true };
   const list = squad(rid, c), theirs = { name: T[rid].short, team: T[rid], xi: o?.xi?.length === 11 ? o.xi.map(P) : aiXI(rid, `${c.seed}:${n}:${rid}`, list) };
-  return { home: home ? mine : theirs, away: home ? theirs : mine, seed: `${c.seed}:${n}:${m.h}:${m.a}`, interactive: o ? null : home ? 0 : 1, mySide: home ? 0 : 1, title: `Jornada ${n}`, rival: o };
+  return { home: home ? mine : theirs, away: home ? theirs : mine, seed: `${c.seed}:${n}:${m.h}:${m.a}`, tactics: !o, mySide: home ? 0 : 1, title: `Jornada ${n}`, rival: o };
 }
 /** Guarda el resultado y sus consecuencias: cansancio, lesiones, tarjetas y moral. */
 export function finishMatch(n, m, side, c = C()) {

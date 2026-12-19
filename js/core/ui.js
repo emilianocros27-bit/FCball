@@ -153,10 +153,9 @@ export function initKeys(tabStep, back) {
     const A = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (A) {
       if (typing(t) && (A[0] || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.type === 'range')) return;
-      if (document.body.dataset.game) return;
       e.preventDefault(); moveFocus(...A); return;
     }
-    if (typing(t) || document.body.dataset.game) return;
+    if (typing(t)) return;
     if (!$('dialog[open]')) { if (e.key === 'q' || e.key === 'Q') tabStep(-1); if (e.key === 'e' || e.key === 'E') tabStep(1); if (e.key === 'Backspace') { e.preventDefault(); back(); } }
   });
   addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; });
@@ -167,7 +166,7 @@ export function initKeys(tabStep, back) {
     const b = (i) => !!g.buttons[i]?.pressed, x = g.axes[0] || 0, y = g.axes[1] || 0;
     const now = { l: b(14) || x < -0.6, r: b(15) || x > 0.6, u: b(12) || y < -0.6, d: b(13) || y > 0.6, a: b(0), b: b(1), lb: b(4), rb: b(5) };
     const hit = (k) => now[k] && !prev[k];
-    if (document.body.dataset.game) { if (hit('a')) dispatchEvent(new CustomEvent('pad', { detail: 'a' })); for (const k of 'lrud') if (hit(k)) dispatchEvent(new CustomEvent('pad', { detail: k })); } else {
+    {
       if (hit('l')) moveFocus(-1, 0); if (hit('r')) moveFocus(1, 0); if (hit('u')) moveFocus(0, -1); if (hit('d')) moveFocus(0, 1);
       if (hit('a')) document.activeElement?.click?.();
       if (hit('b')) { const d = $$('dialog[open]').at(-1); if (d) d.querySelector('[data-act=close]')?.click(); else back(); }

@@ -13,7 +13,7 @@ const fresh = () => ({
   draft: null,
   daily: { last: null, streak: 0 },
   goals: {}, // objetivos cobrados
-  counters: { packs: 0, drafts: 0, draftWins: 0, matches: 0, wins: 0, goals: 0, saves: 0, league: 0, leagueWins: 0, signings: 0, stories: 0, titles: 0 },
+  counters: { packs: 0, drafts: 0, draftWins: 0, matches: 0, wins: 0, league: 0, leagueWins: 0, signings: 0, stories: 0, titles: 0 },
   pulls: [],
   leagues: [],
   sk: null,

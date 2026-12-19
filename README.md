@@ -5,7 +5,7 @@ Juego de navegador sobre la liga española. Eliges un club real, con su plantill
 ## Qué trae
 
 - **Temporada** de 38 jornadas con los 20 equipos y 496 jugadores. Cada 3, 6, 12 o 24 horas arranca una jornada; los partidos ajenos se siguen en directo.
-- **Partidos** con vista de campo, táctica, cinco cambios y ocasiones claras que tiras y paras tú.
+- **Partidos** con vista de campo, narración, cinco cambios, órdenes tácticas y charla de motivación. El resultado siempre lo decide la simulación.
 - **Plantilla** con cansancio, lesiones, sanciones, moral y química.
 - **Mercado**: negocias fichajes y vendes a tus jugadores.
 - **La Gaceta de la Grada**: periódico inventado, con editor para escribir vuestras noticias.

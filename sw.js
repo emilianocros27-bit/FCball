@@ -1,5 +1,5 @@
 // Permite abrir el juego sin conexión. Código y datos: primero la red, siempre revalidados. Imágenes y fuentes: primero la copia.
-const V = 'lagrada-2';
+const V = 'lagrada-3';
 const CORE = ['./', 'css/base.css', 'css/screens.css', 'data/league.json', 'data/noticias.json', 'js/main.js', 'js/vendor/secp256k1.js',
   ...['audio', 'career', 'data', 'lineup', 'net', 'news', 'packs', 'players', 'rewards', 'sim', 'store', 'ui', 'util'].map((x) => `js/core/${x}.js`),
   ...['club', 'draft', 'elegir', 'inicio', 'jornada', 'liga', 'mercado', 'noticias', 'partido', 'perfil', 'plantilla'].map((x) => `js/screens/${x}.js`)];
