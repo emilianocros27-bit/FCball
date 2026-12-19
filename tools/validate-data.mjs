@@ -79,7 +79,7 @@ export function validate(league, points, { files = true, calendar = null } = {})
     ok(int(p.age) && p.age >= 15 && p.age <= 45, `${w}: edad ${p.age}`);
     ok(/^[A-Z]{3}$/.test(p.nat) && p.natName, `${w}: nacionalidad`);
     ok(int(p.ovr) && p.ovr >= 60 && p.ovr <= 92, `${w}: ovr ${p.ovr}`);
-    ok(p.price >= 1e6 && p.price <= 1e8 && p.price % 1e5 === 0, `${w}: precio ${p.price}`);
+    ok(p.price >= 1e5 && p.price <= 3e8 && p.price % 1e3 === 0, `${w}: precio ${p.price}`);
     ok(p.att.length === 6 && p.att.every((x) => int(x) && x >= 1 && x <= 99), `${w}: atributos`);
     ok(['ok', 'lesion', 'duda', 'sancion', 'baja'].includes(p.status), `${w}: estado`);
     ok(typeof p.note === 'string' && (p.status === 'ok' || p.note), `${w}: nota`);

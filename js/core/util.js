@@ -18,7 +18,7 @@ export const int = (n) => nfInt.format(Math.round(n));
 export const money = (n) => {
   const m = n / 1e6;
   const digits = Math.abs(m) >= 100 || Number.isInteger(m) ? 0 : 1;
-  return `${m.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: digits })} M`;
+  return `${m.toLocaleString('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: digits })} M€`;
 };
 export const dec = (n, d = 1) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 

@@ -1,5 +1,5 @@
 // Monedas: premio diario y objetivos.
-import { state, save } from './store.js';
+import { state, save } from '../js/core/store.js';
 
 const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const DAILY = [200, 250, 300, 400, 500, 650, 1000];

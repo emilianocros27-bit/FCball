@@ -1,13 +1,13 @@
-import { esc, int, rng, randomSeed, desc } from '../core/util.js';
-import { state, save, earn, bump } from '../core/store.js';
-import { D, P, POS_NAME } from '../core/data.js';
-import { FORMATIONS, slots, slotPos, chemistry, rating } from '../core/lineup.js';
-import { mount, pitch, card, modal, toast, teamCrest, coins, confirmBox, confetti } from '../core/ui.js';
-import { pool } from '../core/packs.js';
-import { playMatch } from './partido.js';
-import { C, realXI } from '../core/career.js';
-import { winner } from '../core/sim.js';
-import { sfx } from '../core/audio.js';
+import { esc, int, rng, randomSeed, desc } from '../js/core/util.js';
+import { state, save, earn, bump } from '../js/core/store.js';
+import { D, P, POS_NAME } from '../js/core/data.js';
+import { FORMATIONS, slots, slotPos, chemistry, rating } from '../js/core/lineup.js';
+import { mount, pitch, card, modal, toast, teamCrest, coins, confirmBox, confetti } from '../js/core/ui.js';
+import { pool } from './packs.js';
+import { playMatch } from '../js/screens/partido.js';
+import { C, realXI } from '../js/core/career.js';
+import { winner } from '../js/core/sim.js';
+import { sfx } from '../js/core/audio.js';
 
 const ROUNDS = ['Octavos', 'Cuartos', 'Semifinal', 'Final'], PRIZE = [150, 400, 800, 1500, 3000];
 export default function (el) {

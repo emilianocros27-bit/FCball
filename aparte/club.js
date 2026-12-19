@@ -1,14 +1,14 @@
-import { esc, int, rng, desc, wait, reducedMotion } from '../core/util.js';
-import { state, save, earn } from '../core/store.js';
-import { D, P, POS, teamPlayers } from '../core/data.js';
-import { FORMATIONS, slotPos, chemistry, rating, arrange } from '../core/lineup.js';
-import { PACKS, TIERS, openPack, owned, duplicates, sellDuplicates, updateAlbum, tier } from '../core/packs.js';
-import { mount, pitch, card, modal, toast, teamCrest, coins, icon, confetti, confirmBox } from '../core/ui.js';
-import { sheet } from '../core/players.js';
-import { playMatch } from './partido.js';
-import { C as career, realXI } from '../core/career.js';
-import { winner } from '../core/sim.js';
-import { sfx } from '../core/audio.js';
+import { esc, int, rng, desc, wait, reducedMotion } from '../js/core/util.js';
+import { state, save, earn } from '../js/core/store.js';
+import { D, P, POS, teamPlayers } from '../js/core/data.js';
+import { FORMATIONS, slotPos, chemistry, rating, arrange } from '../js/core/lineup.js';
+import { PACKS, TIERS, openPack, owned, duplicates, sellDuplicates, updateAlbum, tier } from './packs.js';
+import { mount, pitch, card, modal, toast, teamCrest, coins, icon, confetti, confirmBox } from '../js/core/ui.js';
+import { sheet } from '../js/core/players.js';
+import { playMatch } from '../js/screens/partido.js';
+import { C as career, realXI } from '../js/core/career.js';
+import { winner } from '../js/core/sim.js';
+import { sfx } from '../js/core/audio.js';
 
 const NEED = (div) => (div > 7 ? 6 : div > 4 ? 8 : 10), WIN = (div) => 200 + (10 - div) * 45;
 export default function (el, [arg]) {

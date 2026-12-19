@@ -1,6 +1,6 @@
-// Ligas de amigos sin servidor propio ni cuentas.
-// Cada equipo se publica firmado y CIFRADO con el código de la liga en varios relés Nostr públicos.
-// Sin el código nadie puede leer nombres ni alineaciones.
+// La temporada común, sin servidor propio ni cuentas.
+// Cada club se publica firmado en varios relés Nostr públicos. El código de la temporada está en la web,
+// así que los motes y los resultados los puede leer cualquiera.
 import { state, save } from './store.js';
 import { D } from './data.js';
 import { adopt, roster } from './career.js';
@@ -8,7 +8,9 @@ import { FORMATIONS } from './lineup.js';
 
 const params = new URLSearchParams(location.search);
 export const RELAYS = params.get('relay') ? [params.get('relay')] : ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.nostr.band'];
-const KIND = 30078, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** Quien no entra en dos semanas deja libre su club. */
+export const AWAY = 14 * 864e5;
+const KIND = 30078;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const hex = (b) => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (x) => parseInt(x, 16));
@@ -26,11 +28,6 @@ async function identity() {
 }
 export const myId = () => pub;
 
-export const newCode = () => [...crypto.getRandomValues(new Uint8Array(10))].map((x) => ABC[x % 32]).join('');
-export const normCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-export const validCode = (c) => c.length === 10 && [...c].every((x) => ABC.includes(x));
-export const showCode = (c) => `${c.slice(0, 5)}-${c.slice(5)}`;
-export const inviteLink = (c) => { const k = state.careers[c]; return `${location.origin}${location.pathname}#liga/${c}${k ? `/${Math.round(k.start / 1000)}/${k.step / 36e5}` : ''}`; };
 
 const keys = new Map();
 async function leagueKeys(code) {
@@ -109,9 +106,10 @@ function cleanMember(d, pk) {
   return {
     pk, name: cleanText(d.name, 18) || 'Sin nombre', club, cat: num(d.cat, 0, 9e15, 9e15), results,
     f: FORMATIONS.includes(d.f) ? d.f : '4-4-2', xi: Array.isArray(d.xi) ? [...new Set(d.xi.map(pid).filter(Boolean))].slice(0, 11) : [],
-    moves: (Array.isArray(d.moves) ? d.moves : []).slice(0, 80).filter((m) => m && pid(m.p) && Object.hasOwn(D.T, String(m.f)) && Object.hasOwn(D.T, String(m.t)) && (String(m.f) === club || String(m.t) === club)).map((m) => ({ p: pid(m.p), f: String(m.f), t: String(m.t), v: num(m.v, 0, 5e8), at: num(m.at, 0, Date.now() + 9e5), n: num(m.n, 1, 38, 1) | 0 })),
-    stories: (Array.isArray(d.stories) ? d.stories : []).slice(-12).filter((s) => s && s.t).map((s) => ({ id: cleanText(s.id, 20), at: num(s.at, 0, Date.now() + 9e5), t: cleanText(s.t, 90), x: cleanText(s.x, 400), p: pid(s.p), team: Object.hasOwn(D.T, String(s.team)) ? String(s.team) : null })),
-    album: num(d.album, 0, 100) | 0, div: num(d.div, 1, 10, 10) | 0, lname: cleanText(d.lname, 24), owner: !!d.owner, born: num(d.born, 0, 9e15, 9e15),
+    moves: (Array.isArray(d.moves) ? d.moves : []).slice(0, 80).filter((m) => m && pid(m.p) && Object.hasOwn(D.T, String(m.f)) && Object.hasOwn(D.T, String(m.t)) && (String(m.f) === club || String(m.t) === club)).map((m) => ({ p: pid(m.p), f: String(m.f), t: String(m.t), v: num(m.v, 0, 5e8), at: num(m.at, 0, Date.now() + 9e5), n: num(m.n, 0, 38, 1) | 0 })),
+    offers: (Array.isArray(d.offers) ? d.offers : []).slice(-60).filter((o) => o && pid(o.p) && Object.hasOwn(D.T, String(o.f)) && num(o.v, 0, 5e8) >= D.P[o.p].price * 0.5).map((o) => ({ id: cleanText(o.id, 12), p: pid(o.p), f: String(o.f), v: num(o.v, 0, 5e8), at: num(o.at, 0, Date.now() + 9e5) })),
+    nope: (Array.isArray(d.nope) ? d.nope : []).slice(-60).map((x) => cleanText(x, 12)),
+    lname: cleanText(d.lname, 24), owner: !!d.owner, born: num(d.born, 0, 9e15, 9e15),
     start: num(d.start, 0, 9e15), step: [3, 6, 12, 24].includes(d.step / 36e5) ? d.step : 0, gone: !!d.gone,
   };
 }
@@ -138,7 +136,7 @@ function mergeMine(code, m) {
   let k = 0;
   for (const [n, r] of Object.entries(m.results)) if (!c.results[n] || c.results[n].from) { const x = D.R[n].matches.find((y) => y.h === c.club || y.a === c.club); c.results[n] = { s: r.s, g: r.g, home: x.h === c.club, note: [], mvp: null, pen: 0, at: Date.now() }; k++; }
   for (const x of m.moves) if (!c.moves.some((y) => y.p === x.p && y.at === x.at)) { c.moves.push(x); k++; }
-  for (const x of m.stories) if (!c.stories.some((y) => y.id === x.id)) { c.stories.push(x); k++; }
+  for (const x of m.offers) if (!c.offers?.some((y) => y.id === x.id)) { (c.offers ||= []).push(x); k++; }
   if (k) save('career');
 }
 // Copia local para ver la liga sin conexión.
@@ -149,7 +147,7 @@ function fromCache(code) {
   try { return (JSON.parse(localStorage.getItem(`lagrada:liga:${code}`)) || []).map((m) => { const c = cleanMember(m, m.pk); if (c) c.at = m.at; return c; }).filter(Boolean); } catch { return []; }
 }
 function view(l) {
-  const list = [...l.members.values()];
+  const list = [...l.members.values()].filter((m) => m.pk === pub || !m.at || m.at > Date.now() - AWAY);
   const founder = list.filter((m) => m.owner && m.lname).sort((a, b) => a.born - b.born)[0];
   list.sort((a, b) => a.cat - b.cat);
   const ref = founder || list.find((m) => m.start && m.step); // si quien la creó se fue, vale la copia de cualquier participante
@@ -198,8 +196,8 @@ export async function publish(code, extra = {}) {
   const { tag } = await leagueKeys(code), c = state.careers[code];
   const body = {
     v: 1, name: state.profile?.name, club: c?.club || null, cat: c?.cat || Date.now(), start: c?.start || 0, step: c?.step || 0, f: c?.f, xi: c?.xi,
-    results: c ? Object.fromEntries(Object.entries(c.results).filter(([, r]) => !r.from).map(([n, r]) => [n, { s: r.s, g: r.g }])) : {}, moves: c?.moves || [], stories: (c?.stories || []).slice(-12),
-    album: state.albumPct || 0, div: state.club.div, owner: !!lg.owner, lname: lg.name || '', born: lg.born || Date.now(), ...extra,
+    results: c ? Object.fromEntries(Object.entries(c.results).filter(([, r]) => !r.from).map(([n, r]) => [n, { s: r.s, g: r.g }])) : {}, moves: c?.moves || [], offers: c?.offers || [], nope: c?.nope || [],
+    owner: !!lg.owner, lname: lg.name || '', born: lg.born || Date.now(), ...extra,
   };
   const ev = await sign({ created_at: stamp(code), tags: [['d', tag]], content: await seal(code, body) });
   const l = leagues.get(code);
@@ -224,18 +222,6 @@ export function publishSoon() {
 }
 addEventListener('online', () => { RELAYS.forEach((u) => conns.has(u) && connect(u)); publishSoon(); });
 
-export function createLeague(name) {
-  const l = { code: newCode(), name: cleanText(name, 24), owner: true, born: Date.now() };
-  state.leagues.push(l); save('leagues');
-  return l;
-}
-export function joinLeague(code) {
-  const c = normCode(code);
-  if (!validCode(c)) return null;
-  let l = state.leagues.find((x) => x.code === c);
-  if (!l) { l = { code: c, name: '', owner: false, born: Date.now() }; state.leagues.push(l); save('leagues'); }
-  return l;
-}
 export async function leaveLeague(code) {
   const p = publish(code, { gone: true });
   state.leagues = state.leagues.filter((x) => x.code !== code);

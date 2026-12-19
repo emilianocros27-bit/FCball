@@ -20,6 +20,7 @@ const FILE = {
   cache: path.join(DATA, 'cache', 'matches.json'), squads: path.join(DATA, 'squads.json'),
   injuries: path.join(DATA, 'injuries.json'), overrides: path.join(DATA, 'overrides.json'),
 };
+const VALUES = readJSON(path.join(DATA, 'valores.json'))?.v || {}; // valores de mercado reales; si falta uno, se estima
 const DAY = 864e5;
 const now = Date.now();
 const log = (...a) => console.log(...a);
@@ -252,7 +253,7 @@ async function main() {
       id: p.id, n: overrides.names[p.id] || e?.n || cache.who[p.id]?.n || p.name, t: p.t, pos: p.pos,
       num: overrides.num?.[p.id] ?? e?.num ?? cache.who[p.id]?.num ?? null, age, nat, natName,
       photo: fs.existsSync(path.join(ROOT, photo)) ? photo : null,
-      st, tot, avg, form, price: price({ ovr, form, avg, pj: st.pj, pos: p.pos }), ovr,
+      st, tot, avg, form, price: VALUES[p.id]?.v ?? price({ ovr, form, avg, pj: st.pj, pos: p.pos }), pq: VALUES[p.id]?.q ?? 'est', ovr,
       att: attributes({ id: p.id, pos: p.pos, ovr, st, age, height: p.h || e?.height, sub }),
       status, note, role: share >= 0.56 ? 'tit' : share >= 0.2 ? 'rot' : 'sup',
     };

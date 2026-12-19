@@ -1,22 +1,20 @@
 // Arranque, rutas y cabecera.
 import { $, $$, esc } from './core/util.js';
-import { state, onSave, freeze } from './core/store.js';
+import { state, save, onSave, freeze } from './core/store.js';
 import { loadData, D } from './core/data.js';
-import { teamCrest, icon, coins, initKeys, toast, keepFocus, modal } from './core/ui.js';
+import { teamCrest, icon, money, initKeys, toast, keepFocus } from './core/ui.js';
 import { sfx } from './core/audio.js';
-import { updateAlbum } from './core/packs.js';
-import { pendingCount } from './core/rewards.js';
-import { publishSoon, follow } from './core/net.js';
-import { C, pending } from './core/career.js';
+import { publishSoon, follow, AWAY } from './core/net.js';
+import { C, pending, cash, received, seedOf } from './core/career.js';
 import { unread } from './core/news.js';
 
 const TABS = [
   ['inicio', 'Inicio', 'home'], ['plantilla', 'Plantilla', 'shirt'], ['jornada', 'Jornada', 'cal'], ['mercado', 'Mercado', 'swap'],
-  ['noticias', 'Noticias', 'news'], ['liga', 'Amigos', 'cup'], ['draft', 'Draft', 'bolt'], ['club', 'Cromos', 'pack'],
+  ['finanzas', 'Finanzas', 'bank'], ['noticias', 'Noticias', 'news'],
 ];
 const BG = {
   inicio: ['porteria-cielo', '78% 50%'], plantilla: ['banquillo-azul', '50% 30%'], mercado: ['botas-viejas', '42% 55%'], jornada: ['estadio-azul', '40% 60%'], noticias: ['estadio-noche', '50% 50%'],
-  liga: ['red-rota', '50% 45%'], draft: ['pista-azul-aerea', '50% 48%'], club: ['gradas-blancas', '50% 50%'], perfil: ['foco-cielo', '38% 50%'],
+  finanzas: ['gradas-blancas', '50% 50%'], perfil: ['foco-cielo', '38% 50%'],
 };
 let cur = null, cleanup = null, token = 0;
 const parse = () => { let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { h = ''; } const [r, ...a] = h.split('/'); return [BG[r] ? r : 'inicio', a]; };
@@ -36,13 +34,13 @@ function setBg(name) {
   im.src = src;
 }
 function chrome() {
-  const c = C(), marks = { inicio: pendingCount(), jornada: c ? pending(c).length : 0, noticias: c && cur !== 'noticias' ? unread(c) : 0 };
-  const dot = (id) => (marks[id] ? id === 'jornada' ? `<span class="cnt">${marks[id]}<span class="sr"> partidos por jugar</span></span>` : `<span class="dot"><span class="sr">${id === 'inicio' ? 'Tienes premios por cobrar' : 'Hay noticias nuevas'}</span></span>` : '');
-  keepFocus($('#top'), () => { $('#top').innerHTML = `<a class="logo" href="#inicio" aria-label="La Grada, inicio"><img src="assets/ui/icono.svg" alt=""><span>La Grada</span></a><span class="keycap" aria-hidden="true">Q</span><nav class="tabs" aria-label="Secciones">${TABS.map(([id, t]) => `<a id="t-${id}" href="#${id}"${cur === id ? ' aria-current="page"' : ''}>${t}${dot(id)}</a>`).join('')}</nav><span class="keycap" aria-hidden="true">E</span>${coins(state.coins)}<a class="me" href="#perfil" aria-label="Perfil y ajustes">${c ? teamCrest(D.T[c.club]) : ''}<span>${esc(state.profile?.name || 'Perfil')}</span></a>`; });
-  const more = !TABS.slice(0, 5).some((t) => t[0] === cur);
-  keepFocus($('#dock'), () => { $('#dock').innerHTML = `${TABS.slice(0, 5).map(([id, t, ic]) => `<a id="k-${id}" href="#${id}"${cur === id ? ' aria-current="page"' : ''}>${icon(ic)}${t}${marks[id] ? '<span class="dock-dot"></span>' : ''}</a>`).join('')}<button id="k-mas" aria-haspopup="dialog"${more ? ' aria-current="page"' : ''}>${icon('more')}Más</button>`; });
+  const c = C(), marks = { mercado: c ? received(c).length : 0, jornada: c ? pending(c).length : 0, noticias: c && cur !== 'noticias' ? unread(c) : 0 };
+  const dot = (id) => (marks[id] ? id === 'jornada' ? `<span class="cnt">${marks[id]}<span class="sr"> partidos por jugar</span></span>` : `<span class="dot"><span class="sr">${id === 'mercado' ? 'Tienes ofertas por responder' : 'Hay noticias nuevas'}</span></span>` : '');
+  keepFocus($('#top'), () => { $('#top').innerHTML = `<a class="logo" href="#inicio" aria-label="La Grada, inicio"><img src="assets/ui/icono.svg" alt=""><span>La Grada</span></a><span class="keycap" aria-hidden="true">Q</span><nav class="tabs" aria-label="Secciones">${TABS.map(([id, t]) => `<a id="t-${id}" href="#${id}"${cur === id ? ' aria-current="page"' : ''}>${t}${dot(id)}</a>`).join('')}</nav><span class="keycap" aria-hidden="true">E</span>${c ? `<a class="coins" href="#finanzas" aria-label="En caja: ${money(cash(c))}">${money(cash(c))}</a>` : ''}<a class="me" href="#perfil" aria-label="Perfil y ajustes">${c ? teamCrest(D.T[c.club]) : ''}<span>${esc(state.profile?.name || 'Perfil')}</span></a>`; });
+  keepFocus($('#dock'), () => { $('#dock').innerHTML = TABS.map(([id, t, ic]) => `<a id="k-${id}" href="#${id}"${cur === id ? ' aria-current="page"' : ''}>${icon(ic)}${t}${marks[id] ? '<span class="dock-dot"></span>' : ''}</a>`).join(''); });
 }
 async function go() {
+  if (!C()) return; // sin club todavía: manda la pantalla de elegir
   const [r, args] = parse(), my = ++token;
   let mod;
   try { mod = await import(`./screens/${r}.js`); } catch (e) { console.error(e); if (my === token) toast('No se pudo abrir la sección. Revisa tu conexión.', 'no'); return; }
@@ -60,11 +58,6 @@ async function go() {
 }
 const tabStep = (d) => { const i = Math.max(0, TABS.findIndex((t) => t[0] === cur)); sfx('move'); location.hash = TABS[(i + d + TABS.length) % TABS.length][0]; };
 
-function moreMenu() {
-  sfx('move');
-  const m = modal(`<h2>Más</h2><nav class="more-m" aria-label="Más secciones">${[...TABS.slice(5), ['perfil', 'Perfil y ajustes', 'user']].map(([id, t, ic]) => `<a href="#${id}">${icon(ic)}${t}</a>`).join('')}</nav>`, { cls: 'small', label: 'Más secciones' });
-  m.el.addEventListener('click', (e) => { if (e.target.closest('a')) m.close(); });
-}
 /** Una sola pestaña con la partida abierta: así dos ventanas no se pisan los datos. */
 async function onlyTab() {
   if (!navigator.locks) return;
@@ -77,14 +70,12 @@ async function onlyTab() {
 async function boot() {
   await onlyTab();
   addEventListener('nosave', () => toast('El navegador no deja guardar la partida. Descarga una copia en Perfil.', 'no'));
-  $('#dock').addEventListener('click', (e) => { if (e.target.closest('#k-mas')) moreMenu(); });
   try { await loadData(); } catch (e) {
     console.error(e);
     $('#view').innerHTML = `<div class="boot"><div><p>No se han podido cargar los datos de la liga.</p><p class="note">${location.protocol === 'file:' ? 'Abre el juego desde un servidor web, no con doble clic en el archivo.' : 'Comprueba tu conexión y vuelve a intentarlo.'}</p><br><button class="btn">Reintentar</button></div></div>`;
     $('#view .btn').addEventListener('click', () => location.reload()); return;
   }
   document.documentElement.dataset.motion = state.settings.motion ? 'on' : 'off';
-  updateAlbum();
   let q = 0;
   onSave((t) => { if (!q) q = requestAnimationFrame(() => { q = 0; chrome(); }); if (['career', 'profile'].includes(t) && C()) publishSoon(); });
   addEventListener('hashchange', go);
@@ -92,16 +83,15 @@ async function boot() {
   document.addEventListener('click', (e) => { if (e.target.closest('a[href^="#"]')) sfx('ok'); });
   setInterval(() => { if (!document.hidden) chrome(); }, 30000);
   addEventListener('liga', chrome);
-  if (!C()) {
-    // Primera vez: o viene invitado a una liga, o elige club para jugar por su cuenta.
-    const [r, [code, at, h]] = parse();
-    setBg('inicio'); $('#view').innerHTML = '';
-    if (r === 'liga' && code) { const { joinFlow } = await import('./screens/liga.js'); if (await joinFlow(code, +at * 1000 || 0, (+h || 0) * 36e5)) history.replaceState(null, '', '#liga'); }
-    if (!C()) { const { firstTime } = await import('./screens/elegir.js'); await firstTime(); history.replaceState(null, '', '#inicio'); }
-  }
-  await Promise.race([follow(C().code, () => dispatchEvent(new Event('liga'))), new Promise((r) => setTimeout(r, 400))]);
+  // Una sola temporada para todos: si la partida guardada es de otra cosa, toca elegir club en esta.
+  const cfg = D.cfg, code = cfg.codigo;
+  if (state.active !== code) state.active = state.careers[code] ? code : null;
+  state.leagues = state.leagues.filter((l) => l.code === code);
+  if (C()) { const c = C(); Object.assign(c, { start: cfg.start, step: cfg.step, seed: seedOf(code) }); if (Date.now() - (c.seen || Date.now()) > AWAY) c.cat = Date.now(); c.seen = Date.now(); save('career'); }
+  else { setBg('inicio'); const { enter } = await import('./screens/entrar.js'); await enter(); history.replaceState(null, '', '#inicio'); }
+  await Promise.race([follow(code, () => dispatchEvent(new Event('liga'))), new Promise((r) => setTimeout(r, 400))]);
   go();
-  if (state.leagues.some((l) => l.dirty)) publishSoon();
+  publishSoon();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot();

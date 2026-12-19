@@ -1,7 +1,7 @@
 // Sobres y álbum. Solo monedas del juego: no hay compras con dinero real.
-import { state, save } from './store.js';
-import { D, P } from './data.js';
-import { rng, randomSeed, desc } from './util.js';
+import { state, save } from '../js/core/store.js';
+import { D, P } from '../js/core/data.js';
+import { rng, randomSeed, desc } from '../js/core/util.js';
 
 export const TIERS = [
   { id: 'crack', name: 'Crack', min: 85, sell: 500 },

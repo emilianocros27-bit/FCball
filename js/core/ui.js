@@ -2,7 +2,6 @@
 import { real, $, $$, esc, int, money, dec, reducedMotion } from './util.js';
 import { state } from './store.js';
 import { sfx } from './audio.js';
-import { tier } from './packs.js';
 import { ATT, ATT_GK, STATUS } from './data.js';
 import { slots } from './lineup.js';
 
@@ -16,6 +15,7 @@ const I = {
   bolt: '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>',
   pack: '<path d="M6 5h12v15H6zM6 9h12M9 5l1.5-2h3L15 5M12 12v4M10 14h4"/>',
   coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2A3.6 3.6 0 1 0 14.8 14.8"/>',
+  bank: '<path d="M3 9 12 4l9 5H3ZM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18"/>',
   gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2"/>',
   x: '<path d="m6 6 12 12M18 6 6 18"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/>',
@@ -35,6 +35,7 @@ const I = {
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
   gift: '<path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7C9 7 7.500 5.500 8.500 4s3 0 3.500 3c.5-3 2.500-4.500 3.500-3S15 7 12 7Z"/>',
 };
+export const tier = (p) => ({ id: p.ovr >= 85 ? 'crack' : p.ovr >= 78 ? 'oro' : p.ovr >= 71 ? 'plata' : 'bronce' });
 export const icon = (k, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[k] || ''}</svg>`;
 
 // --- Jugadores -----------------------------------------------------------------

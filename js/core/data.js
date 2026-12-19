@@ -1,7 +1,7 @@
 // Datos reales de la liga: equipos, plantillas y calendario. Los resultados los inventa el juego.
 import { fold } from './util.js';
 
-export const D = { teams: [], players: [], rounds: [], T: {}, P: {}, R: {}, news: [], season: '', updated: '' };
+export const D = { teams: [], players: [], rounds: [], T: {}, P: {}, R: {}, news: [], cfg: {}, season: '', updated: '' };
 export const POS = ['POR', 'DEF', 'MED', 'DEL'];
 export const POS_NAME = { POR: 'Portero', DEF: 'Defensa', MED: 'Centrocampista', DEL: 'Delantero' };
 export const POS_PLURAL = { POR: 'Porteros', DEF: 'Defensas', MED: 'Centrocampistas', DEL: 'Delanteros' };
@@ -16,8 +16,8 @@ export async function loadData() {
     if (!r.ok) throw new Error(`No se pudo leer ${f} (${r.status})`);
     return r.json();
   };
-  const [lg, news] = await Promise.all([grab('data/league.json'), grab('data/noticias.json').catch(() => [])]);
-  Object.assign(D, { season: lg.season, updated: lg.updated, teams: lg.teams, players: lg.players, rounds: lg.rounds, news });
+  const [lg, news, cfg] = await Promise.all([grab('data/league.json'), grab('data/gaceta.json').catch(() => []), grab('data/temporada.json')]);
+  Object.assign(D, { season: lg.season, updated: lg.updated, teams: lg.teams, players: lg.players, rounds: lg.rounds, news, cfg: { ...cfg, start: Date.parse(cfg.inicio), step: cfg.horasEntreJornadas * 36e5 } });
   D.T = Object.fromEntries(D.teams.map((t) => [t.id, t]));
   D.P = Object.fromEntries(D.players.map((p) => [p.id, p]));
   D.R = {};

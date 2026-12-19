@@ -1,21 +1,25 @@
 // La temporada inventada. Clubes, plantillas y calendario reales; los resultados los decide el juego.
-// Reloj: cada `step` ms arranca una jornada. Los partidos ajenos se juegan solos en directo (LIVE ms);
-// los del club de una persona esperan a que pulse jugar y se van acumulando.
+// Hay una sola temporada para todo el mundo (data/temporada.json). Cada `step` ms arranca una jornada.
+// Los partidos ajenos se juegan solos en directo (LIVE ms); los del club de una persona la esperan y se
+// acumulan hasta que vence el plazo. Pasado el plazo los dirige el segundo entrenador.
 import { state, save } from './store.js';
 import { D, P, POS_PLURAL, teamPlayers } from './data.js';
-import { rng, randomSeed, hash32, desc, sum, clamp } from './util.js';
+import { money, rng, randomSeed, hash32, desc, sum, clamp } from './util.js';
 import { quick } from './sim.js';
+import { baseBudget, cash, free } from './finanzas.js';
 import { arrange, bestFormation, FORMATIONS, slotPos } from './lineup.js';
 
+export { baseBudget, cash };
 export const LIVE = 9 * 6e4;
-export const PACES = [[3, 'Cada 3 horas'], [6, 'Cada 6 horas'], [12, 'Cada 12 horas'], [24, 'Cada día']];
+/** Tiempo para jugar un partido propio antes de que lo dirija el segundo entrenador. */
+export const limit = () => (D.cfg?.horasParaJugar || 72) * 36e5;
 export const C = () => state.careers[state.active] || null;
 export const isShared = (c = C()) => !!c?.code;
 export const roster = { list: [], me: null }; // participantes de la liga compartida activa (lo rellena net.js)
 
 export function startCareer({ club, code = null, seed = randomSeed(), start = Date.now(), step = 6 * 36e5 }) {
   const key = code || 'solo';
-  state.careers[key] = { key, code, club, seed, start, step, f: null, xi: [], ment: 'eq', results: {}, en: {}, inj: {}, ban: {}, yel: {}, mood: {}, moves: [], tries: {}, stories: [], read: 0, year: 1, cat: Date.now() };
+  state.careers[key] = { key, code, club, seed, start, step, f: null, xi: [], ment: 'eq', results: {}, en: {}, inj: {}, ban: {}, yel: {}, mood: {}, moves: [], tries: {}, offers: [], nope: [], stories: [], read: 0, cat: Date.now() };
   state.active = key;
   autoXI(); save('career');
   return state.careers[key];
@@ -36,22 +40,24 @@ export function matchNow(n, m, c = C(), now = Date.now()) {
   const i = D.R[n].matches.indexOf(m), ko = kickoff(n, c) + offset(m, i, c), h = humanAt(n, m.h, c), a = humanAt(n, m.a, c);
   if (now < ko) return { state: 'pre', ko };
   if (h || a) {
-    const r = official(n, m, c);
+    const r = official(n, m, c, now);
     return r ? { state: 'post', ko, hs: r.s[0], as: r.s[1], goals: r.g } : { state: 'wait', ko, who: h || a };
   }
-  const r = aiResult(n, m, c), min = !c.code && c.results[38] ? 94 : Math.floor(((now - ko) / LIVE) * 94);
+  const r = aiResult(n, m, c), min = Math.floor(((now - ko) / LIVE) * 94);
   if (min >= 94) return { state: 'post', ko, hs: r.s[0], as: r.s[1], goals: r.g };
   const g = r.g.filter((x) => x[0] <= min);
   return { state: 'in', ko, min: Math.min(90, min), hs: g.filter((x) => !x[1]).length, as: g.filter((x) => x[1]).length, goals: g };
 }
 const humanResult = (n, h, c) => (h === 'me' ? c.results[n] : h?.results?.[n]) || null;
-/** Resultado que vale en un partido con personas: el del club de casa y, si no lo jugó, el del visitante. */
-const official = (n, m, c) => humanResult(n, humanAt(n, m.h, c), c) || humanResult(n, humanAt(n, m.a, c), c);
+/** Resultado jugado por una persona: el del club de casa y, si no lo jugó, el del visitante. */
+const played = (n, m, c) => humanResult(n, humanAt(n, m.h, c), c) || humanResult(n, humanAt(n, m.a, c), c);
+/** Resultado que vale en un partido con personas. Si se pasa el plazo, el del segundo entrenador. */
+export const official = (n, m, c = C(), now = Date.now()) => played(n, m, c) || (now > kickoff(n, c) + (humanAt(n, m.h, c) || humanAt(n, m.a, c) ? limit() : 0) ? aiResult(n, m, c) : null);
 /** Guarda en mi partida los duelos que jugó antes el rival, para que no se pierdan si se va de la liga. */
 export function adopt(c = C()) {
   if (!isShared(c)) return;
   let k = 0;
-  for (let n = 1; n <= openRound(c); n++) { if (c.results[n]) continue; const m = myMatch(n, c), r = official(n, m, c); if (r) { c.results[n] = { s: r.s, g: r.g, home: m.h === c.club, note: [], mvp: null, pen: 0, from: 1, at: Date.now() }; k++; } }
+  for (let n = 1; n <= openRound(c); n++) { if (c.results[n]) continue; const m = myMatch(n, c), r = played(n, m, c); if (r) { c.results[n] = { s: r.s, g: r.g, home: m.h === c.club, note: [], mvp: null, pen: 0, from: 1, at: Date.now() }; k++; } }
   if (k) save('adopt');
 }
 const cache = new Map();
@@ -75,9 +81,9 @@ export function aiXI(tid, key, list) { const R = rng(key), jit = new Map(), day 
 /** Movimientos válidos de toda la liga, por orden de llegada. Si dos quieren al mismo, gana el primero. */
 const books = new WeakMap();
 export function ledger(c = C()) {
-  const b = books.get(c), others = isShared(c) ? roster.list : null;
-  if (b && b.n === c.moves.length && b.last === c.moves.at(-1) && b.others === others) return b.v;
-  const v = readLedger(c); books.set(c, { n: c.moves.length, last: c.moves.at(-1), others, v }); return v;
+  const b = books.get(c), others = isShared(c) ? roster.list : null, k = `${c.club}:${c.moves.length}:${(c.offers || []).length}`;
+  if (b && b.k === k && b.last === c.moves.at(-1) && b.others === others) return b.v;
+  const v = readLedger(c); books.set(c, { k, last: c.moves.at(-1), others, v }); return v;
 }
 /** Plantilla de un club al empezar la jornada n: solo cuentan los fichajes de jornadas anteriores. */
 export function squadAt(tid, n, c = C()) {
@@ -86,9 +92,15 @@ export function squadAt(tid, n, c = C()) {
   return [...ids].map(P).sort(desc((p) => p.ovr));
 }
 function readLedger(c) {
-  const all = [...c.moves.map((m) => ({ ...m, me: 1 })), ...(isShared(c) ? roster.list.filter((x) => x.pk !== roster.me).flatMap((x) => (x.moves || []).map((m) => ({ ...m, by: x }))) : [])].sort((a, b) => a.at - b.at || (a.p < b.p ? -1 : 1));
-  const where = {}, ok = [];
-  for (const m of all) { const cur = where[m.p] ?? D.P[m.p]?.t; if (!D.P[m.p] || cur !== m.f || m.f === m.t) continue; where[m.p] = m.t; ok.push(m); }
+  const mine = { club: c.club, cat: c.cat, offers: c.offers || [], moves: c.moves, me: 1 }, people = [mine, ...(isShared(c) ? roster.list.filter((x) => x.pk !== roster.me && x.club) : [])];
+  const all = people.flatMap((x) => (x.moves || []).map((m) => ({ ...m, by: x }))).sort((a, b) => a.at - b.at || (a.p < b.p ? -1 : 1)), where = {}, ok = [];
+  for (const m of all) {
+    const cur = where[m.p] ?? D.P[m.p]?.t; if (!D.P[m.p] || cur !== m.f || m.f === m.t) continue;
+    // Con otro entrenador solo vale si él lo ha querido: vende el dueño y el comprador había hecho esa oferta.
+    const buy = m.t === m.by.club, h = people.find((x) => x !== m.by && x.club === (buy ? m.f : m.t));
+    if (h && m.at > h.cat && (buy || !(h.offers || []).some((o) => o.p === m.p && o.v === m.v && o.at <= m.at))) continue;
+    where[m.p] = m.t; ok.push(m);
+  }
   return { where, ok };
 }
 export const teamOf = (id, c = C()) => (c ? ledger(c).where[id] : null) ?? P(id).t;
@@ -96,52 +108,84 @@ export function squad(tid = C().club, c = C()) { const { where } = ledger(c); re
 const strengthRank = () => { const v = D.teams.map((t) => [t.id, sum(realXI(t.id), (p) => p.ovr) / 11]).sort((a, b) => b[1] - a[1]); return v.map((x) => x[0]); };
 let sr = null;
 export const powerRank = (tid) => (sr ||= strengthRank()).indexOf(tid) + 1;
-export const baseBudget = (tid) => Math.round((8 + 92 * ((20 - powerRank(tid)) / 19) ** 1.6)) * 1e6;
-export function cash(c = C()) {
-  let v = baseBudget(c.club) + (c.bonus || 0);
-  for (const n of Object.keys(c.results)) { const m = myMatch(+n, c), r = official(+n, m, c) || c.results[n], d = (r.s[0] - r.s[1]) * (m.h === c.club ? 1 : -1); v += d > 0 ? 2.5e6 : d === 0 ? 1e6 : 0.4e6; }
-  for (const m of ledger(c).ok) if (m.me) v += m.t === c.club ? -m.v : m.v;
-  return v;
-}
-export const market = () => Date.now();
 /** Lo que pide un club por su jugador. Los titulares clave salen caros. */
 export function asking(id, c = C()) { const p = P(id), top = squad(teamOf(id, c), c).slice(0, 4).some((x) => x.id === id), R = rng(`${c.seed}:pide:${id}`); return Math.ceil((p.price * (top ? 1.45 : 1.08) * (0.94 + R() * 0.22)) / 1e5) * 1e5; }
 const MIN = { POR: 2, DEF: 5, MED: 5, DEL: 3 };
-/** Fichado o vendido por mí hace menos de cinco jornadas. */
-const recent = (id, c) => c.moves.some((m) => m.p === id && m.n > Math.max(1, openRound(c)) - 5);
+/** Fichado o vendido por mi club hace menos de cinco jornadas. */
+const recent = (id, c) => ledger(c).ok.some((m) => m.p === id && (m.t === c.club || m.f === c.club) && m.n > Math.max(1, openRound(c)) - 5);
 export function offer(id, amount, c = C()) {
   const n = Math.max(1, openRound(c)), k = `${id}:${n}`, tries = c.tries[k] || 0, from = teamOf(id, c), p = P(id);
-  if (humanOf(from, c)) return { ok: false, text: `Es del equipo de ${humanOf(from, c).name}. No está en venta.` };
-  if (amount > cash(c)) return { ok: false, text: 'No tienes tanto dinero.' };
-  if (squad(c.club, c).length >= 30) return { ok: false, text: 'Tu plantilla está llena: 30 jugadores como máximo.' };
+  if (humanOf(from, c)) return offerTo(id, amount, c);
+  if (amount > free(c)) return { ok: false, text: 'No tienes tanto dinero.' };
+  if (full(c)) return { ok: false, text: 'Tu plantilla está llena: 30 jugadores como máximo.' };
   if (tries >= 3) return { ok: false, text: 'Se han cansado de negociar. Vuelve a intentarlo en la próxima jornada.' };
   if (recent(id, c)) return { ok: false, text: 'Acabas de moverlo. Espera cinco jornadas para volver a negociar por él.' };
   const left = squad(from, c), need = MIN[p.pos];
   if (left.length <= 18 || left.filter((x) => x.pos === p.pos).length <= need) return { ok: false, text: `El ${D.T[from].short} se quedaría sin gente. No puede vender a nadie más ahí.` };
   const ask = asking(id, c), min = ask * (0.9 + rng(`${c.seed}:${k}`)() * 0.08);
-  if (amount >= min) { c.moves.push({ p: id, f: from, t: c.club, v: amount, at: Date.now(), n }); state.counters.signings++; save('career'); return { ok: true }; }
+  if (amount >= min) { c.moves.push({ p: id, f: from, t: c.club, v: amount, at: Date.now(), n: openRound(c) }); state.counters.signings++; save('career'); return { ok: true }; }
   c.tries[k] = tries + 1; save('tries');
-  return { ok: false, left: 2 - tries, text: amount < ask * 0.7 ? `Ni se sientan a hablar. El ${D.T[from].short} pide ${(ask / 1e6).toLocaleString('es-ES')} M.` : `Se lo piensan, pero no. Quieren algo más cerca de ${(ask / 1e6).toLocaleString('es-ES')} M.` };
+  return { ok: false, left: 2 - tries, text: amount < ask * 0.7 ? `Ni se sientan a hablar. El ${D.T[from].short} pide ${money(ask)}.` : `Se lo piensan, pero no. Quieren algo más cerca de ${money(ask)}.` };
 }
 /** Ofertas por un jugador propio: cambian cada jornada. */
 export function bids(id, c = C()) {
   const n = Math.max(1, openRound(c)), R = rng(`${c.seed}:of:${id}:${n}`), p = P(id), list = R.shuffle(D.teams.filter((t) => t.id !== c.club && !human(t.id, c) && baseBudget(t.id) > p.price * 0.35)).slice(0, 3);
   return list.map((t) => ({ t, v: Math.round((p.price * (0.7 + R() * 0.22)) / 1e5) * 1e5 })).sort(desc((x) => x.v));
 }
-export function sell(id, b, c = C()) {
+/** Motivo por el que no se puede vender a un jugador propio, o null. */
+function keep(id, c) {
   const s = squad(c.club, c), p = P(id), min = MIN;
   if (recent(id, c)) return 'Acabas de ficharlo. Podrás venderlo cinco jornadas después.';
   if (s.length <= 18) return 'Necesitas al menos 18 jugadores.';
   if (s.filter((x) => x.pos === p.pos).length <= min[p.pos]) return `Te quedarías con pocos ${POS_PLURAL[p.pos].toLowerCase()}. Ficha antes a otro.`;
-  c.moves.push({ p: id, f: c.club, t: b.t.id, v: b.v, at: Date.now(), n: Math.max(1, openRound(c)) });
+  return null;
+}
+export function sell(id, b, c = C()) {
+  const no = keep(id, c); if (no) return no;
+  c.moves.push({ p: id, f: c.club, t: b.t.id, v: b.v, at: Date.now(), n: openRound(c) });
   fixXI(c); save('career'); return null;
+}
+
+// --- Ofertas entre entrenadores: caducan a los dos días -----------------------------
+const OFFER = 48 * 36e5;
+/** viva | ok | no | cad */
+export function offerState(o, buyer, c = C()) {
+  if (ledger(c).ok.some((m) => m.p === o.p && m.f === o.f && m.t === buyer && m.v === o.v && m.at >= o.at)) return 'ok';
+  const nope = o.f === c.club ? c.nope : humanOf(o.f, c)?.nope; if (nope?.includes(o.id)) return 'no';
+  return Date.now() > o.at + OFFER || teamOf(o.p, c) !== o.f || !(o.f === c.club || humanOf(o.f, c)) ? 'cad' : 'viva';
+}
+export const sent = (c = C()) => [...(c.offers || [])].reverse().map((o) => ({ ...o, st: offerState(o, c.club, c) }));
+const live = (c) => sent(c).filter((o) => o.st === 'viva');
+export const reserved = (c = C()) => sum(live(c), (o) => o.v);
+const full = (c) => squad(c.club, c).length + live(c).length >= 30;
+/** Ofertas de otros entrenadores por mis jugadores. */
+export const received = (c = C()) => roster.list.filter((x) => x.pk !== roster.me && x.club && humanOf(x.club, c) === x).flatMap((x) => (x.offers || []).filter((o) => o.f === c.club).map((o) => ({ ...o, by: x }))).filter((o) => offerState(o, o.by.club, c) === 'viva').sort((a, b) => b.at - a.at);
+export const floorOf = (id) => Math.max(1e5, Math.ceil((P(id).price * 0.5) / 1e5) * 1e5);
+function offerTo(id, v, c) {
+  const f = teamOf(id, c), h = humanOf(f, c);
+  if (v > free(c)) return { ok: false, text: 'No tienes tanto dinero libre.' };
+  if (v < floorOf(id)) return { ok: false, text: `La oferta mínima es la mitad de su valor: ${money(floorOf(id))}.` };
+  if (full(c)) return { ok: false, text: 'Tu plantilla está llena contando tus ofertas: 30 jugadores como máximo.' };
+  if (live(c).some((o) => o.p === id)) return { ok: false, text: `Ya tienes una oferta pendiente por ${P(id).n}.` };
+  if (recent(id, c)) return { ok: false, text: 'Acabas de moverlo. Espera cinco jornadas para volver a negociar por él.' };
+  c.offers = [...(c.offers || []), { id: randomSeed().toString(36), p: id, f, v, at: Date.now() }].slice(-60); save('career');
+  return { ok: true, wait: h.name };
+}
+export function withdraw(id, c = C()) { c.offers = c.offers.filter((o) => o.id !== id); save('career'); }
+export function reject(id, c = C()) { c.nope = [...(c.nope || []), id].slice(-60); save('career'); }
+export function accept(o, c = C()) {
+  const no = keep(o.p, c); if (no) return no;
+  if (squad(o.by.club, c).length >= 30) return `El ${D.T[o.by.club].short} tiene la plantilla llena.`;
+  c.moves.push({ p: o.p, f: c.club, t: o.by.club, v: o.v, at: Date.now(), n: openRound(c) }); fixXI(c); save('career'); return null;
 }
 
 // --- Vestuario ------------------------------------------------------------------
 /** Siguiente jornada que le toca jugar a mi club. */
 export const myNext = (c = C()) => D.rounds.find((r) => !result(r.n, c))?.n || null;
 export const myMatch = (n, c = C()) => D.R[n]?.matches.find((m) => m.h === c.club || m.a === c.club);
-export const result = (n, c = C()) => { return official(n, myMatch(n, c), c) || (before(n, 'me', c) ? { s: [], g: [], old: 1 } : null); };
+export const result = (n, c = C()) => official(n, myMatch(n, c), c) || (before(n, 'me', c) ? { s: [], g: [], old: 1 } : null);
+/** Momento en que vence el plazo para jugar una jornada. */
+export const deadline = (n, c = C()) => kickoff(n, c) + limit();
 /** Partidos de mi club ya desbloqueados y sin jugar. */
 export const pending = (c = C()) => D.rounds.filter((r) => r.n <= openRound(c) && !result(r.n, c)).map((r) => r.n);
 export const energy = (id, c = C()) => c.en[id] ?? 100;
@@ -191,15 +235,6 @@ export function finishMatch(n, m, side, c = C()) {
   fixXI(c); save('career');
   return note;
 }
-/** Adelanta el reloj para que la próxima jornada empiece ya. Solo en solitario. */
-export function advance(c = C()) {
-  if (isShared(c)) return false;
-  const now = Date.now(), n = openRound(c, now);
-  if (n >= 38) return false;
-  c.start -= kickoff(n + 1, c) - now; save('career');
-  return true;
-}
-
 // --- Tabla y estadísticas ---------------------------------------------------------
 export function table(c = C(), now = Date.now(), upto = 38) {
   const rows = Object.fromEntries(D.teams.map((t) => [t.id, { t, pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, pts: 0, form: [] }]));
@@ -222,5 +257,4 @@ export function scorers(c = C(), now = Date.now()) {
 export function objective(tid = C().club) { const r = powerRank(tid); return r <= 3 ? { pos: r === 1 ? 1 : 2, text: r === 1 ? 'Ganar la liga' : 'Pelear la liga hasta el final' } : r <= 6 ? { pos: 5, text: 'Entrar en Europa' } : r <= 12 ? { pos: 10, text: 'Acabar entre los diez primeros' } : { pos: 17, text: 'Salvar la categoría' }; }
 export function trust(c = C(), tb = table(c)) { const i = tb.findIndex((x) => x.t.id === c.club), r = tb[i]; if (!r.pj) return 60; const f = r.form.slice(-5); return clamp(Math.round(60 + (objective(c.club).pos - i - 1) * 4 + f.filter((x) => x === 'G').length * 4 - f.filter((x) => x === 'P').length * 5), 5, 100); }
 export const finished = (c = C()) => openRound(c) === 38 && !pending(c).length && D.R[38].matches.every((m) => ['post', 'wait'].includes(matchNow(38, m, c).state));
-export function nextSeason() { const o = C(); const y = (o.year || 1) + 1, st = o.stories, keep = o.moves.map((m) => ({ ...m, n: -9 })); startCareer({ club: o.club, step: o.step }); Object.assign(C(), { year: y, stories: st, moves: keep, bonus: Math.max(0, cash(o) - cash(C())) }); const tgt = cash(o); C().bonus = 0; C().bonus = tgt - cash(C()); autoXI(); save('career'); }
 export const seedOf = (code) => hash32(`liga:${code}`);

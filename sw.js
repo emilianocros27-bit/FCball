@@ -1,8 +1,8 @@
 // Permite abrir el juego sin conexión. Código y datos: primero la red, siempre revalidados. Imágenes y fuentes: primero la copia.
-const V = 'lagrada-3';
-const CORE = ['./', 'css/base.css', 'css/screens.css', 'data/league.json', 'data/noticias.json', 'js/main.js', 'js/vendor/secp256k1.js',
-  ...['audio', 'career', 'data', 'lineup', 'net', 'news', 'packs', 'players', 'rewards', 'sim', 'store', 'ui', 'util'].map((x) => `js/core/${x}.js`),
-  ...['club', 'draft', 'elegir', 'inicio', 'jornada', 'liga', 'mercado', 'noticias', 'partido', 'perfil', 'plantilla'].map((x) => `js/screens/${x}.js`)];
+const V = 'lagrada-4';
+const CORE = ['./', 'css/base.css', 'css/screens.css', 'data/league.json', 'data/gaceta.json', 'data/temporada.json', 'js/main.js', 'js/vendor/secp256k1.js',
+  ...['audio', 'career', 'data', 'finanzas', 'lineup', 'net', 'news', 'players', 'sim', 'store', 'ui', 'util'].map((x) => `js/core/${x}.js`),
+  ...['elegir', 'entrar', 'finanzas', 'inicio', 'jornada', 'mercado', 'noticias', 'partido', 'perfil', 'plantilla'].map((x) => `js/screens/${x}.js`)];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(V).then((c) => Promise.all(CORE.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {}))))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith('lagrada-') && x !== V).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
